@@ -2,7 +2,7 @@
 
 Find an agent conversation after closing its terminal. History keeps the last 200 confirmed closes across local and remote machines. Search by title, directory, workspace, machine, agent, date or session ID, then return to a verified conversation.
 
-[中文使用指南](mods/history/README.md) · [How it works](RECIPE.md) · [MIT License](LICENSE) · Chinese interface
+[Simplified Chinese guide](mods/history/README.md) · [Chinese preview](preview.zh-CN.png) · [How it works](RECIPE.md) · [MIT License](LICENSE)
 
 ![History showing searchable recent conversations grouped by day, using sample data](preview.png)
 
@@ -10,18 +10,20 @@ Find an agent conversation after closing its terminal. History keeps the last 20
 
 1. Use [Herdr Desktop](https://herdr.dev/) with `herdr-app`, `hc` and Node.js 22.15+ on PATH. Some native lookups need Python 3 on the machine running the agent. Tested on Windows with Herdr App 0.1.21 and Node 24. No npm install step is needed.
 2. Read the code and copy only [`mods/history`](mods/history) into the app's `mods` directory. Keep the folder name. The default destination is `~/.config/herdr-app/mods/history`. Use `HERDR_APP_HOME` if you customized the app home. Check for an existing installation first.
-3. Search for **History** in the command palette (`Ctrl+Shift+P` or `Cmd+Shift+P`). Open a tab or dialog. No layout or key changes are required.
+3. Search for **History** in the command palette (`Ctrl+Shift+P` or `Cmd+Shift+P`). Choose **Open tab** or **Search and resume**. No layout or key changes are required.
+
+English is the default. Use the language button next to **Refresh** to switch between English and Simplified Chinese. Herdr remembers the choice across AutoTidy, Favorites and History. Command palette titles stay in English and accept search terms in either language.
 
 **Opening History for the first time starts a recorder.** It also imports up to 200 eligible entries from finished terminals retained by Core, including conversations closed before installation. For entries with a native ID it may check history on the original machine, including connected remote hosts.
 
-Recording stays active when the panel closes. Click **暂停** to stop recording. You can still search earlier entries. Click **开始记录** to resume. Sessions closed while paused are skipped.
+Recording stays active when the panel closes. Click **Pause** to stop recording. You can still search earlier entries. Click **Start recording** to resume. Sessions closed while paused are skipped.
 
 ## Find a conversation
 
-- Combine search terms, for example `远程 codex` for remote Codex conversations or `本机 docs` for local work matching `docs`.
-- **可恢复** filters to rows with a native identifier verified at recording time. **恢复对话** checks for a live pane first, then checks the machine and native history before starting the CLI. Press Enter with one recoverable result to open it.
-- **仅记录** marks entries without sufficient evidence. Missing history, removed terminals, very short sessions and unsupported CLI versions can limit recovery. OpenCode, Claude Code, Codex, Pi and Antigravity use different history formats.
-- **移除** and **清空** require confirmation and affect this list only. Native transcripts and bookmarks remain on disk.
+- Combine search terms, for example `remote codex` for remote Codex conversations or `local docs` for local work matching `docs`. Both language settings accept English and Chinese location keywords.
+- **Resumable** filters to rows with a native identifier verified at recording time. **Resume** checks for a live pane first, then checks the machine and native history before starting the CLI. Press Enter with one recoverable result to open it.
+- **Record only** marks entries without sufficient evidence. Missing history, removed terminals, very short sessions and unsupported CLI versions can limit recovery. OpenCode, Claude Code, Codex, Pi and Antigravity use different history formats.
+- **Remove** and **Clear** require confirmation and affect this list only. Native transcripts and bookmarks remain on disk.
 
 ## Permissions and data
 

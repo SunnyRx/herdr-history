@@ -3,6 +3,7 @@ import {existsSync,watch} from 'node:fs';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {isMain} from './lib.js';
+import {defaultLanguage,translator} from './i18n.js';
 import {history,scan} from './records.mjs';
 
 export function relevant(event) {
@@ -88,5 +89,5 @@ function run() {
 
 if(isMain(import.meta.url)) {
   if(process.argv[2]==='--watch')run();
-  else throw Error('使用 node action.mjs start 启动记录');
+  else throw Error(translator(defaultLanguage)('使用 node action.mjs start 启动记录'));
 }

@@ -6,6 +6,7 @@
 !/RECIPE.md
 !/LICENSE
 !/preview.png
+!/preview.zh-CN.png
 !/mods/
 /mods/*
 !/mods/history/
@@ -15,6 +16,9 @@
 !/mods/history/action.mjs
 !/mods/history/bookmarks.js
 !/mods/history/companion.js
+!/mods/history/english.js
+!/mods/history/i18n.js
+!/mods/history/language.js
 !/mods/history/lib.js
 !/mods/history/main.js
 !/mods/history/mod.json

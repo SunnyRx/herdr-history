@@ -1,4 +1,5 @@
 import {join} from 'node:path';
+import {jsonReply} from './i18n.js';
 import {app,detail,hc,isMain,store} from './lib.js';
 import {reopen,restore} from './bookmarks.js';
 import {resume} from './session.js';
@@ -53,6 +54,6 @@ export function perform(action,target,files=history(),io=defaults) {
 }
 
 if(isMain(import.meta.url)) {
-  try {console.log(JSON.stringify({ok:true,...perform(...process.argv.slice(2,4))}));}
-  catch(e) {console.log(JSON.stringify({ok:false,message:e.status!=null || e.code?'操作未确认，请检查 Herdr、原机器和历史记录文件':e.message}));}
+  try {console.log(jsonReply({ok:true,...perform(...process.argv.slice(2,4))}));}
+  catch(e) {console.log(jsonReply({ok:false,message:e.status!=null || e.code?'操作未确认，请检查 Herdr、原机器和历史记录文件':e.message}));}
 }

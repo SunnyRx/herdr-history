@@ -12,8 +12,9 @@ export function favoritesInstalled(root=home) {
   return favoritesIds.some(id=>{
     try {
       const text=name=>{
-        const path=join(root,'mods',id,name),file=statSync(path);
-        return file.isFile() && file.size>0 && file.size<=1024*1024?readFileSync(path,'utf8'):null;
+        const path=join(root,'mods',id,name),file=statSync(path,{throwIfNoEntry:false});
+        if(!file)return null;
+        return file.isFile() && file.size>0 && file.size<=1024*1024?readFileSync(path,'utf8'):'';
       };
       return compatible(id,text('favorites.json'),favoritesFiles.map(text));
     } catch { return false; }
