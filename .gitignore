@@ -1,0 +1,26 @@
+# Keep deployment data and Herdr-generated editor files out of the repository.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/RECIPE.md
+!/LICENSE
+!/preview.png
+!/mods/
+/mods/*
+!/mods/history/
+/mods/history/*
+!/mods/history/README.md
+!/mods/history/action.mjs
+!/mods/history/bookmarks.js
+!/mods/history/companion.js
+!/mods/history/lib.js
+!/mods/history/main.js
+!/mods/history/mod.json
+!/mods/history/package.json
+!/mods/history/records.mjs
+!/mods/history/session.js
+!/mods/history/worker.mjs
+!/test/
+/test/*
+!/test/*.test.mjs

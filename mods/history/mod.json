@@ -1,0 +1,10 @@
+{
+  "place":"none",
+  "title":"History · 最近关闭",
+  "focusable":true,
+  "overlay":{"kind":"dialog","width":660,"height":600},
+  "palette":[
+    {"title":"History · 打开最近关闭的对话","command":"tab.new","args":{"mod":"history","name":"最近关闭"},"words":"历史 最近 关闭 搜索 恢复 history recent"},
+    {"title":"History · 快速搜索与恢复","command":"mod.open","args":{"name":"history"},"words":"历史 最近 关闭 搜索 恢复 history recent"}
+  ]
+}
