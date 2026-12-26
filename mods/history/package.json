@@ -1,6 +1,7 @@
 {
   "name": "herdr-history",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.15"

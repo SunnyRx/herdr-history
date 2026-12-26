@@ -2,7 +2,7 @@
 
 Find an agent conversation after closing its terminal. History keeps the last 200 confirmed closes across local and remote machines. Search by title, directory, workspace, machine, agent, date or session ID, then return to a verified conversation.
 
-[中文使用指南](mods/history/README.md) · [How it works](RECIPE.md) · Chinese interface
+[中文使用指南](mods/history/README.md) · [How it works](RECIPE.md) · [MIT License](LICENSE) · Chinese interface
 
 ![History showing searchable recent conversations grouped by day, using sample data](preview.png)
 

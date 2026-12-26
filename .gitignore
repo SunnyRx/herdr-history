@@ -10,6 +10,7 @@
 /mods/*
 !/mods/history/
 /mods/history/*
+!/mods/history/LICENSE
 !/mods/history/README.md
 !/mods/history/action.mjs
 !/mods/history/bookmarks.js
