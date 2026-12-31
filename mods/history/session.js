@@ -16,7 +16,7 @@ export function resume(app, id) {
 
 // A secondary OSC record can contradict an identity, but a matching title
 // alone cannot tell us which of two conversations has the foreground.
-function selectors(t) {
+export function selectors(t) {
   const app = canonical(t.status?.app);
   const ids=new Set(),secondary=new Set();
   const reported=t.status?.session_id;
@@ -63,9 +63,12 @@ export function possibleMatch(t,item) {
 const lookup = String.raw`
 import os,sys,json,sqlite3,re
 from pathlib import Path
-app,cwd,title,ms,pid,strict,explicit,by_id=json.loads(sys.argv[1])
+app,cwd,title,ms,pid,strict,explicit,by_id,pi_uuid=json.loads(sys.argv[1])
 home=Path.home()
-def norm(p): return os.path.normcase(os.path.normpath(p)) if p else None
+def norm(p):
+    if not p: return None
+    if os.name=='nt' and p.startswith('\\\\?\\') and len(p)>6 and p[5]==':': p=p[4:]
+    return os.path.normcase(os.path.normpath(p))
 found=set()
 stored=set()
 pi_ids={}
@@ -99,13 +102,16 @@ if app=='opencode' and value:
             sid=r.get('id')
             if not r.get('parentID') and consider(sid,r.get('directory'),r.get('title')) and strict and re.fullmatch(r'ses_[a-zA-Z0-9_-]+',sid):
                 if any(nonempty(p) for p in (root/'storage/message'/sid).glob('*.json')): stored.add(sid)
-elif app=='pi' and (ms or explicit):
+elif app=='pi' and (ms or explicit or pi_uuid):
     root=Path(os.getenv('PI_CODING_AGENT_DIR') or home/'.pi/agent')/'sessions'
-    for f in ([Path(explicit)] if explicit else root.glob('*/*.jsonl')):
+    pattern='*/*'+pi_uuid+'*.jsonl' if pi_uuid else '*/*.jsonl'
+    paths=[Path(explicit)] if explicit else root.glob(pattern)
+    for f in paths:
         try:
-            if not f.is_file() or (not explicit and abs(f.stat().st_mtime*1000-ms)>500): continue
+            if not f.is_file() or (not explicit and not pi_uuid and abs(f.stat().st_mtime*1000-ms)>500): continue
             with f.open(encoding='utf-8') as stream:
                 header=json.loads(stream.readline(16384))
+                if pi_uuid and header.get('id')!=pi_uuid: continue
                 if header.get('type')=='session' and header.get('id') and (explicit or header['id'] in f.name) and norm(header.get('cwd'))==norm(cwd):
                     found.add(str(f))
                     pi_ids[str(f)]=header['id']
@@ -142,7 +148,7 @@ if strict:
 print(json.dumps([[p,pi_ids[p]] for p in sorted(found)] if app=='pi' else sorted(found)))
 `;
 
-function execute(t, argv) {
+export function execute(t, argv) {
   const on = machineOf(t.address);
   try {
     // Use the installed mod directory locally and Core's home default remotely.
@@ -160,7 +166,8 @@ function lookupSession(t,run,requireHistory,verify=false) {
   // be stale after an in-process switch, so still compare live metadata.
   const byId=verify || !!(explicit && explicit===t.status?.session_id && app!=='claude');
   if (!cwdOf(t)) return null;
-  if (requireHistory && !explicit && ['pi','antigravity'].includes(app)) return null;
+  const piUuid=app==='pi' && uuid.test(t.status?.session_id)?t.status.session_id:null;
+  if (requireHistory && !explicit && !piUuid && ['pi','antigravity'].includes(app)) return null;
   let hits = [];
   if (app === 'antigravity' && (title || byId) && (!explicit || requireHistory)) {
     const text = run(t, ['agy','conversations','list','--limit','0']) ?? '';
@@ -169,7 +176,7 @@ function lookupSession(t,run,requireHistory,verify=false) {
       if (m && (byId?m[1]===explicit:m[2]===title && !title.endsWith('…'))) hits.push(m[1]);
     }
   } else if (['opencode','pi','claude','codex'].includes(app)) {
-    const payload = JSON.stringify([app, cwdOf(t), title, t.status_ms, t.foreground?.pid,requireHistory,explicit,byId]);
+    const payload = JSON.stringify([app, cwdOf(t), title, t.status_ms, t.foreground?.pid,requireHistory,explicit,byId,piUuid]);
     const python = !machineOf(t.address) && process.platform === 'win32' ? ['python','python3'] : ['python3','python'];
     for (const bin of python) {
       const result = run(t, [bin, '-I', '-S', '-c', lookup, payload]);

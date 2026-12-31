@@ -5,6 +5,7 @@ import {createInterface} from 'node:readline';
 import {isMain} from './lib.js';
 import {defaultLanguage,translator} from './i18n.js';
 import {history,scan} from './records.mjs';
+import {diagnostics} from './diagnostics.mjs';
 
 export function relevant(event) {
   if (Array.isArray(event.terminals) || event.method==='missed')return true;
@@ -39,8 +40,11 @@ export function eventTracker() {
 // panel. Reconcile on reconnect and occasionally for silent shell returns.
 function run() {
   const files=history(),events=eventTracker();
+  const log=diagnostics(files.folder);
   let pending,periodic,watcher,stream,reconnect,stopped=false,lastHealth=0,lastState;
   const stop=()=>{
+    if(stopped)return;
+    log('stop');
     stopped=true;
     clearTimeout(pending);clearInterval(periodic);clearTimeout(reconnect);
     watcher?.close();stream?.kill();
@@ -52,12 +56,13 @@ function run() {
   const reconcile=()=>{
     pending=null;
     if(!existsSync(join(import.meta.dirname,'mod.json')))return stop();
-    let info;
-    try {info=scan(files,undefined,events.exits);events.exits.clear();} catch {info={status:'error'};}
+    let info,failure;
+    try {info=scan(files,undefined,events.exits);events.exits.clear();} catch(e) {info={status:'error'};failure=e;}
     if(!info)return stop();
     if(info.confirmShell)schedule(2100);
-    if(JSON.stringify(info)!==lastState || Date.now()-lastHealth>=45000) {
-      try {files.health(info);lastHealth=Date.now();lastState=JSON.stringify(info);} catch { /* retry on next event */ }
+    if(info.added || info.discarded || JSON.stringify(info)!==lastState || Date.now()-lastHealth>=45000) {
+      log('scan',info,failure);
+      try {files.health(info);lastHealth=Date.now();lastState=JSON.stringify(info);} catch(e) {log('health',{status:'error'},e);}
     }
   };
   const subscribe=()=>{
@@ -72,9 +77,10 @@ function run() {
       } catch {schedule();}
     });
     stream.on('error',()=>schedule());
-    stream.on('close',()=>{if(!stopped)reconnect=setTimeout(subscribe,5000);});
+    stream.on('close',()=>{if(!stopped){log('reconnect');reconnect=setTimeout(subscribe,5000);}});
   };
   files.locked(()=>{});
+  log('start');
   try {
     watcher=watch(files.folder,(_,name)=>{
       if(name && name!=='recent.json')return;

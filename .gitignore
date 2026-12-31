@@ -16,11 +16,13 @@
 !/mods/history/action.mjs
 !/mods/history/bookmarks.js
 !/mods/history/companion.js
+!/mods/history/diagnostics.mjs
 !/mods/history/english.js
 !/mods/history/i18n.js
 !/mods/history/language.js
 !/mods/history/lib.js
 !/mods/history/main.js
+!/mods/history/metadata.mjs
 !/mods/history/mod.json
 !/mods/history/package.json
 !/mods/history/records.mjs

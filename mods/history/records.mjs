@@ -3,7 +3,8 @@ import {existsSync,mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {agent,canonical,home,identity,layout,localId,machineOf,record,sameProcess,sameTerminal,
   shell,snapshot,store,titleOf,withLock,write} from './lib.js';
-import {explicitId,identifySession,resume,verifyNative} from './session.js';
+import {explicitId,resume,verifyNative} from './session.js';
+import {identifyHistory} from './metadata.mjs';
 
 export const limit=200;
 export function history(folder=join(home,'data','history')) {
@@ -32,7 +33,7 @@ export function history(folder=join(home,'data','history')) {
   };
 }
 
-export const system={snapshot,layout,now:Date.now,identify:identifySession,verify:verifyNative,
+export const system={snapshot,layout,now:Date.now,identify:identifyHistory,verify:verifyNative,
   parked:()=>store().readState().parked};
 
 function location(t,view,parked,old) {
@@ -45,6 +46,7 @@ function location(t,view,parked,old) {
 }
 const key=t=>`${t.core}/${t.address}`;
 const digest=parts=>createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0,32);
+const instance=t=>digest([t.core,t.address??t.terminal,t.created_ms,t.pid]);
 function closed(item,at) {
   const {signature,checked_at,checked_state,shell_at,turn,...entry}=item;
   const id=digest([item.core,item.terminal,item.created_ms,item.foreground_pid,at]);
@@ -75,18 +77,25 @@ function observe(t,old,view,parked,now,io) {
 // Prior to installation, finished PowerShell wrappers often retain only a
 // positive turn count. Do not infer a conversation from directory or recency.
 function importFinished(t,view,io) {
-  if (!Number.isSafeInteger(t.finished_ms) || !t.created_ms || !t.labels?.['herdr.space'] ||
+  if (!Number.isSafeInteger(t.finished_ms) || !t.created_ms || t.finished_ms<t.created_ms || !t.labels?.['herdr.space'] ||
       !(t.turn>0 || t.reported && t.status?.app)) return null;
   const exe=t.argv?.[0]?.split(/[\\/]/).at(-1)?.replace(/\.exe$/i,'');
   const known=['claude','codex','opencode','antigravity','pi'].includes(canonical(exe));
   const app=canonical(t.status?.app) || (known?canonical(exe):'Agent');
   const where=location(t,view,{});
   const direct=exe && canonical(exe)===app;
-  const session_id=explicitId({...t,status:{...t.status,app},foreground:{argv:direct?t.argv:[]}});
+  const candidate={...t,status:{...t.status,app},foreground:{argv:direct?t.argv:[]}};
+  const session_id=explicitId(candidate);
   const item={...where,terminal:t.address,core:t.core,created_ms:t.created_ms,pid:t.pid,app,cwd:t.cwd,
     title:titleOf(t)||`${where.space_name||app} · ${t.address}`,session_id,imported:true};
-  if(app==='pi' && t.status?.session_id && t.status.session_id!==session_id)item.pi_id=t.status.session_id;
-  try { if(!session_id || !io.verify(item))item.session_id=null; } catch {item.session_id=null;}
+  try {
+    if(app==='pi') {
+      const match=io.identify(candidate,undefined,true);
+      if(!match?.pi_id || !resume(app,match.session_id))item.session_id=null;
+      else {item.session_id=match.session_id;item.pi_id=match.pi_id;}
+    }
+    if(item.session_id && !io.verify(item))item.session_id=null;
+  } catch {item.session_id=null;}
   return closed(item,t.finished_ms);
 }
 function merge(previous,additions) {
@@ -107,14 +116,10 @@ export function scan(files=history(),io=system,exits=new Map()) {
   let view,parked;
   try {view=io.layout();} catch {view={spaces:[],panes:new Map()};}
   try {parked=io.parked();} catch {parked={};}
-  if(!before.imported) {
-    const earlier=[...world.finished.values()].sort((a,b)=>b.finished_ms-a.finished_ms);
-    for(const t of earlier) {
-      const item=importFinished(t,view,io);
-      if(item)additions.push(item);
-      if(additions.length>=limit)break;
-    }
-  }
+  // Keep the reconciliation boundary separate from the editable list. An
+  // upgrade starts with a baseline, so old, deliberately removed rows stay gone.
+  const since=before.since??(before.imported?now:0);
+  const cursors={...before.cursors},returned=new Set(before.returned??[]);
   for(const [k,item] of Object.entries(active)) {
     const exit=exits.get(item.terminal);
     if(world.cores.get(item.machine)!==item.core) {
@@ -133,9 +138,27 @@ export function scan(files=history(),io=system,exits=new Map()) {
     } else if(sameTerminal(live,item) && shell(live) && live.foreground.pid===live.pid) {
       // A child shell invoked by an agent is not a return to the root shell.
       if(!item.shell_at)active[k]={...item,shell_at:now};
-      else if(now-item.shell_at>=2000){additions.push(closed(item,item.shell_at));delete active[k];}
+      else if(now-item.shell_at>=2000){
+        additions.push(closed(item,item.shell_at));returned.add(instance(item));delete active[k];
+      }
     } else if(live && !sameTerminal(live,item))delete active[k];
     else if(item.shell_at)delete active[k].shell_at;
+  }
+  // A short-lived agent can start and exit inside one event debounce window.
+  // Compare every row with the *previous* cursor, including same-ms exits.
+  const finished=[...world.finished.values()].filter(t=>Number.isSafeInteger(t.finished_ms) &&
+    t.finished_ms>since && t.core && world.cores.get(machineOf(t.address))===t.core).sort((a,b)=>b.finished_ms-a.finished_ms);
+  for(const t of finished) {
+    const core=digest(t.core),id=instance(t),last=before.cursors?.[core];
+    if(last && (t.finished_ms<last.at || t.finished_ms===last.at && last.ids.includes(id)))continue;
+    const high=cursors[core];
+    if(!high || t.finished_ms>high.at)cursors[core]={at:t.finished_ms,ids:[id]};
+    else if(t.finished_ms===high.at)cursors[core]={at:high.at,ids:[...high.ids,id]};
+    // A retained shell may still report a turn from before recording resumed.
+    // Only agents observed live above can prove a later close in that shell.
+    if(returned.delete(id) || t.created_ms<=since || sameTerminal(t,before.active[key(t)]) || additions.length>=limit)continue;
+    const item=importFinished(t,view,io);
+    if(item)additions.push(item);
   }
   for(const t of world.terminals.values()) {
     if(!agent(t) || !t.core || !t.created_ms || !t.pid || (t.parent && !view.panes.has(t.address)))continue;
@@ -143,14 +166,20 @@ export function scan(files=history(),io=system,exits=new Map()) {
     // An agent may temporarily put another process in the foreground.
     active[k]=observe(t,old,view,parked,now,io);
   }
-  const changed=!before.imported || additions.length || JSON.stringify(before.active)!==JSON.stringify(active);
+  const changed=before.since!==since || additions.length || JSON.stringify(before.active)!==JSON.stringify(active) ||
+    JSON.stringify(before.cursors)!==JSON.stringify(cursors);
+  let added=0,backfilled=0,discarded=0;
   if(changed)files.locked(data=>{
     if(!data.enabled || data.epoch!==before.epoch)return;
-    data.active=active;data.imported=true;
-    data.recent=merge(data.recent,additions);
+    data.active=active;data.imported=true;data.since=since;data.cursors=cursors;data.returned=[...returned].slice(-limit);
+    const recent=merge(data.recent,additions);
+    added=additions.filter(e=>recent.includes(e)).length;
+    backfilled=additions.filter(e=>e.imported && recent.includes(e)).length;
+    discarded=data.recent.length+additions.length-recent.length;
+    data.recent=recent;
     files.save(data);
   });
   const items=Object.values(active);
   return {status:world.complete?'ok':'offline',tracked:items.length,verified:items.filter(e=>e.session_id).length,
-    confirmShell:items.some(e=>e.shell_at)};
+    confirmShell:items.some(e=>e.shell_at),added,backfilled,discarded};
 }

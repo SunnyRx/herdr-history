@@ -22,6 +22,7 @@ export function perform(action,target,files=history(),io=defaults) {
       } else if(running) {
         return {action:'running'};
       }
+      if(!data.enabled){data.since=io.now();data.cursors={};}
       if(!data.enabled || !data.imported){data.enabled=true;save();}
       io.hc(['run','--bg','--no-parent','--no-notify','--rm','--name','herdr-history','--',process.execPath,worker,'--watch']);
       return {action:'start'};
@@ -31,7 +32,7 @@ export function perform(action,target,files=history(),io=defaults) {
       return {action,message:'已暂停记录，已有历史仍可打开'};
     }
     if(action==='clear') {
-      data.epoch++;data.imported=true;data.recent=[];save();
+      data.epoch++;data.imported=true;data.since=io.now();data.recent=[];save();
       return {action,message:'已清空列表，原生对话和收藏均保留'};
     }
     const item=data.recent.find(i=>i.id===target);

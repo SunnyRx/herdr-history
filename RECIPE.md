@@ -10,6 +10,7 @@ Use a 660 × 600 dialog or a tab. A 46 px header holds a 16 px title, result cou
 
 ## How it behaves
 
+- Check newly retained exits on each scan using a separate cursor per Core. Keep this cursor independent of the editable list. Avoid duplicates after a confirmed return to the shell. Write aggregate counts and error codes to a rotating log.
 - First open starts the recorder unless paused. On its first scan, import up to 200 eligible entries retained by Core, including older conversations. Verify any native identifiers on their original machines. Closing the panel leaves recording active. The footer distinguishes running, paused, starting, offline, failed and missing workers. Active agents stay out of the list while working, blocked, done, idle or in error. A temporary foreground change, parking or a disconnected machine alone never constitutes a close.
 - Confirm terminal exit or a sustained return to the root shell. Keep the latest close per machine, agent and native ID. Preserve unverified entries as metadata only. Refresh when history or health changes.
 - Match all space-separated words, ignoring case, across title, directory, workspace, machine, agent, terminal, native ID and date. Recognize **local** and **remote** and their Chinese equivalents. Enter opens the only matching row if recoverable. Hover highlights a row and exposes details. Escape cancels a pending clear or removal. Both require confirmation. Clearing the list preserves original conversations.

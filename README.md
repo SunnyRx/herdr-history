@@ -18,6 +18,8 @@ English is the default. Use the language button next to **Refresh** to switch be
 
 Recording stays active when the panel closes. Click **Pause** to stop recording. You can still search earlier entries. Click **Start recording** to resume. Sessions closed while paused are skipped.
 
+Each scan checks newly finished terminals retained by Core, including agents that started and exited between scans. A terminal that already returned to its shell does not produce another entry when that shell closes.
+
 ## Find a conversation
 
 - Combine search terms, for example `remote codex` for remote Codex conversations or `local docs` for local work matching `docs`. Both language settings accept English and Chinese location keywords.
@@ -26,6 +28,10 @@ Recording stays active when the panel closes. Click **Pause** to stop recording.
 - **Remove** and **Clear** require confirmation and affect this list only. Native transcripts and bookmarks remain on disk.
 
 ## Permissions and data
+
+History can match a Codex thread name with a directory suffix against the original directory, activity time and rollout header. Antigravity fallback requires a unique top-level title in the matching workspace, activity during the terminal lifetime and a saved conversation. For Pi, the recorder checks a reported UUID or an explicit session file against the file header. A directory name alone leaves the entry marked **Record only**.
+
+`data/history/worker.jsonl` keeps timestamps, worker state, reconnects, error codes and aggregate counts. It rotates at 512 KiB and keeps one previous file. The log excludes titles, paths, machine names, session IDs and conversation text.
 
 A local Node worker subscribes to `hc events` and reads Core and layout information. It may run isolated Python 3 or an agent CLI via `hc exec` on the original machine to inspect native session metadata. Opening a result may focus a pane, restore a parked terminal, or start a tab or workspace. The mod has no external analytics service.
 

@@ -43,9 +43,15 @@ export function agent(t) {
   if (!name || shell(t)) return false;
   if (!/^(node|bun|deno|python3?)$/.test(name)) return Array.isArray(names) && names.includes(name);
   const path = (t.foreground.argv?.[1] || '').toLowerCase().replace(/\\/g,'/');
-  const entry = { opencode: '/opencode-ai/bin/opencode', pi: '/@mariozechner/pi-coding-agent/dist/cli.js',
-    codex: '/@openai/codex/bin/codex.js', claude: '/@anthropic-ai/claude-code/cli.js' }[app];
-  return typeof entry === 'string' && path.endsWith('/node_modules' + entry);
+  const entries = {
+    opencode: ['/node_modules/opencode-ai/bin/opencode', '/node_modules/@opencode/cli/bin/opencode'],
+    pi: ['/node_modules/@mariozechner/pi-coding-agent/dist/cli.js',
+      '/node_modules/@earendil-works/pi-coding-agent/dist/cli.js',
+      '/.pi/agent/bin/pi-launcher.js'],
+    codex: ['/node_modules/@openai/codex/bin/codex.js'],
+    claude: ['/node_modules/@anthropic-ai/claude-code/cli.js'],
+  }[app];
+  return Array.isArray(entries) && entries.some(entry => path.endsWith(entry));
 }
 
 export function identity(t) {

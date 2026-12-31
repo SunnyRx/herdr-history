@@ -209,3 +209,39 @@ test('an immediate restart waits for the retiring recorder before enabling the n
   assert.equal(f.act('start').action,'start');assert.equal(f.files.read().enabled,true);
   assert.deepEqual(f.calls.slice(-2).map(a=>a[0]),['wait','run']);
 });
+
+test('retained exits missed between snapshots are added once without resurrecting removals',ctx=>{
+  const f=fixture(ctx);f.world.terminals.clear();f.scan();f.advance(2000);
+  f.world.finished.set('box/t9',{address:'box/t9',core:'core',pid:555,created_ms:21000,finished_ms:21500,
+    labels:f.t.labels,turn:2,argv:['pwsh'],cwd:'/repo'});
+  f.scan();assert.equal(f.recent().length,1);assert.equal(f.recent()[0].session_id,null);
+  f.act('forget',f.recent()[0].id);f.scan();assert.deepEqual(f.recent(),[]);
+  f.act('pause');f.advance(5000);f.world.finished.set('box/t12',{...f.world.finished.get('box/t9'),address:'box/t12',finished_ms:24500});
+  f.act('start');f.scan();assert.deepEqual(f.recent(),[]);
+});
+
+test('a terminal already recorded on shell return does not create a second entry at exit',ctx=>{
+  const f=fixture(ctx);f.scan();f.t.foreground={pid:f.t.pid,name:'pwsh'};f.scan();f.advance(2200);f.scan();
+  f.advance(10000);f.finish();Object.assign(f.world.finished.get(f.t.address),{turn:3,labels:f.t.labels});f.scan();
+  assert.equal(f.recent().length,1);assert.equal(f.recent()[0].session_id,'ses_demo');
+});
+
+test('closing a pre-resume shell cannot import a conversation that ended during pause',ctx=>{
+  const f=fixture(ctx);f.scan();f.act('pause');f.advance(3000);
+  f.t.foreground={pid:f.t.pid,name:'pwsh'};f.t.status.session_id='ses_demo';
+  f.act('start');f.scan();f.advance(5000);f.finish();
+  Object.assign(f.world.finished.get(f.t.address),{turn:3,reported:true,status:f.t.status,labels:f.t.labels});
+  f.scan();assert.deepEqual(f.recent(),[]);
+});
+test('an agent still observed after resume can be recorded even in a pre-existing shell',ctx=>{
+  const f=fixture(ctx);f.scan();f.act('pause');f.advance(3000);f.act('start');f.scan();
+  f.advance(5000);f.finish();f.scan();assert.equal(f.recent()[0].session_id,'ses_demo');
+});
+test('retained Pi exits can resolve a reported UUID with strict file verification',ctx=>{
+  const f=fixture(ctx),uuid='12345678-abcd-4321-abcd-123456789abc';f.finish();
+  Object.assign(f.world.finished.get(f.t.address),{turn:1,labels:f.t.labels,argv:['pwsh'],cwd:'/repo',
+    reported:true,status:{app:'pi',session_id:uuid}});
+  f.io.identify=(t,run,strict)=>strict && t.status.session_id===uuid?{session_id:'/repo/session.jsonl',pi_id:uuid}:null;
+  f.io.verify=row=>row.pi_id===uuid && row.session_id==='/repo/session.jsonl';
+  f.scan();assert.equal(f.recent()[0].session_id,'/repo/session.jsonl');assert.equal(f.recent()[0].pi_id,uuid);
+});
